@@ -1,0 +1,43 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            python: "3.10"
+          - os: windows-latest
+            python: "3.12"
+          - os: ubuntu-latest
+            python: "3.10"
+          - os: ubuntu-latest
+            python: "3.12"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m py_compile portwho.py test_portwho.py
+      - run: python -m unittest -v
+      - run: python portwho.py --version
+      - name: Smoke check CLI exit 2 contracts
+        shell: bash
+        run: |
+          set +e
+          python portwho.py --kill
+          rc1=$?
+          python portwho.py 99999 --json
+          rc2=$?
+          set -e
+          test "$rc1" -eq 2
+          test "$rc2" -eq 2
+      - name: Validate Excalidraw diagram JSON and bindings
+        run: |
+          python -c "import json; d=json.load(open('docs/portwho-architecture.excalidraw', encoding='utf-8')); elems={e['id']:e for e in d['elements']}; errs=[eid for eid,e in elems.items() if any(b['id'] not in elems for b in (e.get('boundElements') or []))] + [eid for eid,e in elems.items() if e.get('containerId') and e['containerId'] not in elems]; print('elements:', len(elems), 'errors:', errs); assert len(d['elements']) == len(elems) and not errs"
